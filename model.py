@@ -252,3 +252,94 @@ def optimal_cubic(l, u):
 
     return float(a), float(b)
 
+# Step 6 - optimal_quintic
+import numpy as np
+
+
+def optimal_quintic(l, u):
+    """
+    Compute the optimal odd quintic polynomial:
+
+        p(x) = a*x + b*x^3 + c*x^5
+
+    The coefficients minimize the maximum approximation error
+    |1 - p(x)| over the interval [l, u].
+
+    Uses the simplified Remez iteration described in the
+    Polar Express paper.
+
+    Args:
+        l (float): Lower endpoint of the interval (l > 0).
+        u (float): Upper endpoint of the interval (u >= l).
+
+    Returns:
+        tuple: (a, b, c), the optimal quintic coefficients.
+    """
+
+    # Validate the interval.
+    l = float(l)
+    u = float(u)
+
+    if not (math.isfinite(l) and math.isfinite(u) and 0 < l <= u):
+        raise ValueError("Require finite endpoints satisfying 0 < l <= u.")
+
+    # For a sufficiently narrow interval, use the scaled
+    # Newton-Schulz quintic directly.
+    if l / u >= 1.0 - 5e-6:
+        a = 15.0 / (8.0 * u)
+        b = -10.0 / (8.0 * u**3)
+        c = 3.0 / (8.0 * u**5)
+
+        return float(a), float(b), float(c)
+
+    # Initialize the two interior trial points.
+    x1 = 0.75 * l + 0.25 * u
+    x2 = 0.25 * l + 0.75 * u
+
+    # Previous approximation error.
+    previous_E = None
+
+    # Perform at most 100 Remez iterations.
+    for _ in range(100):
+
+        # Construct the 4 x 4 linear system.
+        # The alternating signs enforce equal-magnitude
+        # errors at the four approximation points.
+        A = np.array([
+            [l,      l**3,      l**5,      1.0],
+            [x1,     x1**3,     x1**5,    -1.0],
+            [x2,     x2**3,     x2**5,     1.0],
+            [u,      u**3,      u**5,     -1.0]
+        ], dtype=np.float64)
+
+        rhs = np.ones(4, dtype=np.float64)
+
+        # Solve for the polynomial coefficients and error.
+        a, b, c, E = np.linalg.solve(A, rhs)
+
+        E = float(E)
+
+        # Stop when the approximation error has converged.
+        if previous_E is not None and abs(E - previous_E) <= 1e-15:
+            break
+
+        previous_E = E
+
+        # Calculate the discriminant of the stationary-point
+        # equation 5*c*x^4 + 3*b*x^2 + a = 0.
+        discriminant = 9.0 * b**2 - 20.0 * a * c
+
+        # Protect against tiny negative values caused by
+        # floating-point rounding.
+        sqrt_discriminant = math.sqrt(max(0.0, discriminant))
+
+        # Locate the two positive stationary points.
+        x1_squared = (-3.0 * b - sqrt_discriminant) / (10.0 * c)
+        x2_squared = (-3.0 * b + sqrt_discriminant) / (10.0 * c)
+
+        x1 = math.sqrt(max(0.0, x1_squared))
+        x2 = math.sqrt(max(0.0, x2_squared))
+
+    # Return the coefficients from the final iteration.
+    return float(a), float(b), float(c)
+
