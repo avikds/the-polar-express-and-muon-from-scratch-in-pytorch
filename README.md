@@ -17,6 +17,7 @@ python scaffold.py
 - [x] **5.** optimal_cubic
 - [x] **6.** optimal_quintic
 - [x] **7.** optimal_composition
+- [x] **8.** error_bounds
 
 ---
 

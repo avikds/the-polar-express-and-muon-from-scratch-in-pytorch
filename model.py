@@ -365,18 +365,18 @@ def optimal_composition(l, num_iters, cushion=0.02407327424182761):
               polynomial coefficients for every iteration.
     """
 
-    # Validate the initial interval and parameters.
+    # Validate the input parameters.
     l = float(l)
     cushion = float(cushion)
 
     if not (math.isfinite(l) and 0.0 < l <= 1.0):
-        raise ValueError("Require a finite lower bound satisfying 0 < l <= 1.")
+        raise ValueError("Require 0 < l <= 1.")
 
     if not isinstance(num_iters, int) or num_iters < 0:
         raise ValueError("num_iters must be a non-negative integer.")
 
-    if not math.isfinite(cushion) or cushion < 0.0:
-        raise ValueError("cushion must be a finite non-negative number.")
+    if not math.isfinite(cushion) or not (0.0 <= cushion <= 1.0):
+        raise ValueError("cushion must be between 0 and 1.")
 
     # Initialize the singular-value interval.
     lower = l
@@ -387,7 +387,7 @@ def optimal_composition(l, num_iters, cushion=0.02407327424182761):
 
     for _ in range(num_iters):
 
-        # Step 1: Compute the optimal quintic on the cushioned interval.
+        # Step 1: Find the optimal quintic on the cushioned interval.
         cushioned_lower = max(lower, cushion * upper)
 
         a, b, c = optimal_quintic(cushioned_lower, upper)
@@ -406,29 +406,93 @@ def optimal_composition(l, num_iters, cushion=0.02407327424182761):
         )
 
         # Step 2: Recenter the polynomial so that the endpoint
-        # approximation errors have equal magnitude.
+        # errors have equal magnitude and opposite signs.
         scale = 2.0 / (p_lower + p_upper)
 
         a *= scale
         b *= scale
         c *= scale
 
-        # Step 3: Append the recentered polynomial coefficients.
+        # Step 3: Store the recentered polynomial coefficients.
         polynomials.append((
             float(a),
             float(b),
             float(c)
         ))
 
-        # Step 4: Update the singular-value interval using the
-        # recentered polynomial.
-        lower = (
+        # Step 4: Update the lower singular-value bound.
+        next_lower = (
             a * lower
             + b * lower**3
             + c * lower**5
         )
 
+        # Numerical safeguard:
+        # The theoretical lower bound cannot exceed 1.
+        # Floating-point rounding can produce values slightly
+        # greater than 1 after convergence.
+        lower = min(max(float(next_lower), 0.0), 1.0)
+
+        # Update the upper bound using the recentered interval.
         upper = 2.0 - lower
 
     return polynomials
+
+# Step 8 - error_bounds
+def error_bounds(polys, l):
+    """
+    Compute the theoretical worst-case error bounds after each
+    iteration of a composition of odd polynomials.
+
+    Each polynomial is represented by its coefficient tuple:
+
+        p(x) = a_0*x + a_1*x^3 + ... + a_q*x^(2q+1)
+
+    The lower singular-value bound is updated as:
+
+        l_{t+1} = p_t(l_t)
+
+    The error bound after each iteration is:
+
+        E_t = 1 - l_{t+1}
+
+    Args:
+        polys (list): List of polynomial coefficient tuples.
+        l (float): Initial lower bound of the singular values.
+
+    Returns:
+        list: Worst-case error bounds as Python floats.
+    """
+
+    # Initialize the lower singular-value bound.
+    lower = float(l)
+
+    # Store the error bound after each iteration.
+    errors = []
+
+    for coeffs in polys:
+
+        # Evaluate the odd polynomial at the current lower bound
+        # using Horner's rule.
+        #
+        # p(x) = x * (a_0 + a_1*x^2 + ... + a_q*x^(2q))
+        #
+        # This avoids explicitly calculating every power of x.
+
+        y = lower * lower
+
+        # Initialize Horner's evaluation with the highest coefficient.
+        value = float(coeffs[-1])
+
+        # Evaluate the remaining polynomial coefficients in reverse order.
+        for a in reversed(coeffs[:-1]):
+            value = float(a) + y * value
+
+        # Update the lower singular-value bound.
+        lower = lower * value
+
+        # Calculate and store the theoretical worst-case error.
+        errors.append(float(1.0 - lower))
+
+    return errors
 
