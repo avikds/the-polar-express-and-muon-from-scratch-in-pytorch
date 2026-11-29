@@ -14,6 +14,7 @@ python scaffold.py
 - [x] **2.** odd_poly
 - [x] **3.** newton_schulz
 - [x] **4.** jordan
+- [x] **5.** optimal_cubic
 
 ---
 

@@ -203,3 +203,52 @@ def jordan(M, steps=5):
 
     return X
 
+# Step 5 - optimal_cubic
+import math
+
+
+def optimal_cubic(l, u):
+    """
+    Compute the optimal odd cubic polynomial p(x) = a*x + b*x^3
+    that minimizes the maximum deviation from 1 over [l, u].
+
+    The coefficients are derived from the closed-form solution
+    given in the Polar Express paper:
+
+        p(x) = beta * p_NS(alpha * x)
+
+    where:
+        p_NS(x) = (3/2)*x - (1/2)*x^3
+
+        alpha = sqrt(3 / (u^2 + l*u + l^2))
+        beta = 4 / (2 + l*u*(l + u)*alpha^3)
+
+    Args:
+        l (float): Lower endpoint of the interval (l > 0).
+        u (float): Upper endpoint of the interval (u >= l).
+
+    Returns:
+        tuple: (a, b), the coefficients of x and x^3.
+    """
+
+    # Validate the interval.
+    if not (0 < l <= u):
+        raise ValueError("Require 0 < l <= u.")
+
+    # Calculate the scaling factor alpha.
+    alpha = math.sqrt(
+        3.0 / (u**2 + l * u + l**2)
+    )
+
+    # Calculate the scaling factor beta.
+    beta = 4.0 / (
+        2.0 + l * u * (l + u) * alpha**3
+    )
+
+    # Expand beta * p_NS(alpha * x) to obtain
+    # the coefficients of x and x^3.
+    a = 1.5 * beta * alpha
+    b = -0.5 * beta * alpha**3
+
+    return float(a), float(b)
+
