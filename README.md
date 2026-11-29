@@ -12,6 +12,7 @@ python scaffold.py
 
 - [x] **1.** polar_svd
 - [x] **2.** odd_poly
+- [x] **3.** newton_schulz
 
 ---
 

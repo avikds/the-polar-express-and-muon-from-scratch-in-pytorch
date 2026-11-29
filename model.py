@@ -107,3 +107,55 @@ def odd_poly(X, coeffs):
 
     return result
 
+# Step 3 - newton_schulz
+def newton_schulz(M, steps=5, degree=5):
+    """
+    Approximate the polar factor of M using Newton-Schulz polynomial
+    iterations.
+
+    X_0 = M / ||M||_F
+
+    Degree 3:
+        p(x) = (3/2)x - (1/2)x^3
+
+    Degree 5:
+        p(x) = (15/8)x - (10/8)x^3 + (3/8)x^5
+
+    Args:
+        M (torch.Tensor): Input matrix of shape (..., m, n).
+        steps (int): Number of polynomial iterations.
+        degree (int): Polynomial degree, either 3 or 5.
+
+    Returns:
+        torch.Tensor: Approximation of the polar factor.
+    """
+
+    # Select the Newton-Schulz polynomial coefficients.
+    if degree == 3:
+        coeffs = (3.0 / 2.0, -1.0 / 2.0)
+
+    elif degree == 5:
+        coeffs = (15.0 / 8.0, -10.0 / 8.0, 3.0 / 8.0)
+
+    else:
+        raise ValueError("degree must be either 3 or 5.")
+
+    # Compute the Frobenius norm independently for each matrix
+    # while preserving any leading batch dimensions.
+    norm = torch.linalg.matrix_norm(
+        M, ord="fro", dim=(-2, -1), keepdim=True
+    )
+
+    # Avoid division by zero for zero matrices.
+    # A zero matrix remains zero after normalization.
+    norm = torch.where(norm > 0, norm, torch.ones_like(norm))
+
+    # Initialize the iteration with the Frobenius-normalized matrix.
+    X = M / norm
+
+    # Apply the selected polynomial for the requested number of steps.
+    for _ in range(steps):
+        X = odd_poly(X, coeffs)
+
+    return X
+
