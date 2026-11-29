@@ -616,3 +616,107 @@ def convergence(M, polys):
 
     return errors
 
+# Step 11 - Muon
+class Muon(torch.optim.Optimizer):
+    """
+    Muon optimizer with a pluggable orthogonalisation function.
+
+    Momentum update:
+        M_t = beta * M_{t-1} + (1 - beta) * grad
+
+    Parameter update:
+        W_t = W_{t-1} - lr * orthogonalize(M_t)
+
+    Args:
+        params: Iterable of parameters to optimize.
+        lr (float): Learning rate.
+        beta (float): Momentum coefficient (default: 0.9).
+        orthogonalize (callable, optional): Function that maps a
+            matrix to an approximation of its polar factor.
+            Defaults to polar_express with five iterations.
+    """
+
+    def __init__(self, params, lr, beta=0.9, orthogonalize=None):
+
+        # Materialize the parameter iterable so it can be validated
+        # before being passed to the PyTorch optimizer.
+        params = list(params)
+
+        # Muon operates on weight matrices, so every parameter
+        # must have at least two dimensions.
+        if any(p.ndim < 2 for p in params):
+            raise ValueError(
+                "Muon requires all parameters to have at least 2 dimensions."
+            )
+
+        # Initialize the base PyTorch optimizer.
+        # Learning rate and momentum coefficient are stored
+        # in each parameter group.
+        super().__init__(
+            params,
+            dict(lr=lr, beta=beta)
+        )
+
+        # Use the supplied orthogonaliser, or Polar Express
+        # with its default five iterations.
+        self.orthogonalize = (
+            orthogonalize if orthogonalize is not None
+            else polar_express
+        )
+
+    @torch.no_grad()
+    def step(self):
+        """
+        Perform one Muon optimization step.
+
+        For every parameter with an available gradient:
+            1. Initialize momentum if necessary.
+            2. Update the exponential moving average of gradients.
+            3. Orthogonalise the momentum matrix.
+            4. Update the parameter in place.
+        """
+
+        # Iterate over all parameter groups.
+        for group in self.param_groups:
+
+            # Retrieve the learning rate and momentum coefficient
+            # from the current parameter group.
+            lr = group["lr"]
+            beta = group["beta"]
+
+            # Iterate over the parameters in this group.
+            for p in group["params"]:
+
+                # Skip parameters without gradients.
+                if p.grad is None:
+                    continue
+
+                # Retrieve the optimizer state associated with
+                # the current parameter.
+                state = self.state[p]
+
+                # Initialize the momentum matrix with zeros
+                # the first time this parameter is updated.
+                if "momentum" not in state:
+                    state["momentum"] = torch.zeros_like(p)
+
+                # Retrieve the existing momentum matrix.
+                momentum = state["momentum"]
+
+                # Update the exponential moving average:
+                # M = beta * M + (1 - beta) * grad
+                momentum.mul_(beta).add_(
+                    p.grad,
+                    alpha=1.0 - beta
+                )
+
+                # Compute the orthogonalised momentum matrix.
+                orthogonal_update = self.orthogonalize(momentum)
+
+                # Update the parameter in place:
+                # W = W - lr * orthogonalize(M)
+                p.add_(
+                    orthogonal_update,
+                    alpha=-lr
+                )
+
