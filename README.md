@@ -22,6 +22,7 @@ python scaffold.py
 - [x] **10.** convergence
 - [x] **11.** Muon
 - [x] **12.** split_params
+- [x] **13.** lr_multiplier
 
 ---
 

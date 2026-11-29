@@ -783,3 +783,36 @@ def split_params(model, unembedding="lm_head"):
 
     return muon_params, adamw_params
 
+# Step 13 - lr_multiplier
+def lr_multiplier(step, n_steps):
+    """
+    Compute the learning-rate multiplier using a constant phase
+    followed by linear decay.
+
+    The multiplier stays at 1.0 for the first 40% of training
+    steps, then decreases linearly to 0 at step == n_steps.
+
+    Args:
+        step (int): Current training step.
+        n_steps (int): Total number of training steps.
+
+    Returns:
+        float: Learning-rate multiplier.
+    """
+
+    # Validate the total number of training steps.
+    if n_steps <= 0:
+        raise ValueError("n_steps must be greater than zero.")
+
+    # The constant phase lasts for the first 40% of training.
+    h = 0.4 * n_steps
+
+    # Keep the learning rate unchanged during the constant phase.
+    if step < h:
+        return 1.0
+
+    # Linearly decay the learning rate towards zero.
+    multiplier = (n_steps - step) / (n_steps - h)
+
+    return float(multiplier)
+
