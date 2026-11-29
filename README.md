@@ -18,6 +18,7 @@ python scaffold.py
 - [x] **6.** optimal_quintic
 - [x] **7.** optimal_composition
 - [x] **8.** error_bounds
+- [x] **9.** polar_express
 
 ---
 

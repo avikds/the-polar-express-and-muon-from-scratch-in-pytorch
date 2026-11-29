@@ -496,3 +496,70 @@ def error_bounds(polys, l):
 
     return errors
 
+# Step 9 - polar_express
+def polar_express(G, steps=5, dtype=None):
+    """
+    Approximate the polar factor of G using the Polar Express
+    degree-5 polynomial iterations.
+
+    The implementation follows the Polar Express paper:
+
+        1. Optionally convert the input to the requested dtype.
+        2. Apply the 1.01 safety factor to all polynomial rows
+           except the final row.
+        3. Normalize using the Frobenius norm.
+        4. Apply the stored polynomials using odd_poly().
+        5. Convert the result back to the original input dtype.
+
+    Args:
+        G (torch.Tensor): Input matrix of shape (..., m, n).
+        steps (int): Number of polynomial iterations.
+        dtype (torch.dtype, optional): Computation dtype.
+
+    Returns:
+        torch.Tensor: Approximation of the polar factor,
+                      with the same shape and dtype as G.
+    """
+
+    # Preserve the original input dtype for the final result.
+    original_dtype = G.dtype
+
+    # Step 1: Convert to the requested computation dtype, if provided.
+    X = G.to(dtype=dtype) if dtype is not None else G
+
+    # Step 2: Apply the safety factor to every polynomial
+    # except the final Newton-Schulz quintic.
+    safety_factor = 1.01
+
+    # Step 3: Normalize each matrix independently using its
+    # Frobenius norm, ensuring its singular values are below 1.
+    norm = X.norm(dim=(-2, -1), keepdim=True)
+
+    X = X / (safety_factor * norm + 1e-7)
+
+    # Step 4: Apply the stored Polar Express polynomials.
+    # If steps exceeds the number of stored polynomials,
+    # continue using the final polynomial.
+    num_polys = len(PAPER_COEFFS)
+
+    for t in range(steps):
+
+        # Select the current polynomial, reusing the last row
+        # when the requested number of iterations exceeds the table.
+        idx = min(t, num_polys - 1)
+
+        a, b, c = PAPER_COEFFS[idx]
+
+        # Transform the polynomial coefficients using the
+        # safety factor, except for the final stored polynomial.
+        if idx < num_polys - 1:
+            a = a / safety_factor
+            b = b / safety_factor**3
+            c = c / safety_factor**5
+
+        # Evaluate the degree-5 odd matrix polynomial.
+        X = odd_poly(X, (a, b, c))
+
+    # Step 5: Return the result in the original input dtype.
+    return X.to(dtype=original_dtype)
+
