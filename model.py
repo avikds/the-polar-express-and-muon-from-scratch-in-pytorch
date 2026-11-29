@@ -563,3 +563,56 @@ def polar_express(G, steps=5, dtype=None):
     # Step 5: Return the result in the original input dtype.
     return X.to(dtype=original_dtype)
 
+# Step 10 - convergence
+def convergence(M, polys):
+    """
+    Measure the convergence of a polynomial iteration method
+    towards the exact polar factor of M.
+
+    The initial matrix is X_0 = M, and each iteration computes:
+
+        X_t = p_t(X_{t-1})
+
+    The error at each iteration is measured using the spectral norm:
+
+        e_t = ||polar(M) - X_t||_2
+
+    Args:
+        M (torch.Tensor): A 2-D matrix whose singular values
+                          lie in (0, 1].
+        polys (list): List of polynomial coefficient tuples,
+                      one for each iteration.
+
+    Returns:
+        list: Python floating-point errors [e_0, e_1, ..., e_T].
+    """
+
+    # Compute the exact polar factor once using the SVD.
+    P = polar_svd(M)
+
+    # Initialize the iteration with the original matrix.
+    X = M
+
+    # Store the convergence errors, starting with the
+    # initial error before applying any polynomial.
+    errors = []
+
+    # Calculate the initial spectral-norm error.
+    initial_error = torch.linalg.matrix_norm(P - X, ord=2)
+    errors.append(float(initial_error.item()))
+
+    # Apply each polynomial sequentially.
+    for coeffs in polys:
+
+        # Update the matrix using the existing odd polynomial function.
+        X = odd_poly(X, coeffs)
+
+        # Calculate the spectral-norm distance from the exact
+        # polar factor after the current iteration.
+        error = torch.linalg.matrix_norm(P - X, ord=2)
+
+        # Store the error as a native Python float.
+        errors.append(float(error.item()))
+
+    return errors
+

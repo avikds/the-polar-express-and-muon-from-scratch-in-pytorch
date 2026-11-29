@@ -19,6 +19,7 @@ python scaffold.py
 - [x] **7.** optimal_composition
 - [x] **8.** error_bounds
 - [x] **9.** polar_express
+- [x] **10.** convergence
 
 ---
 
