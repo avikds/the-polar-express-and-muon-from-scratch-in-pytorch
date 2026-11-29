@@ -343,3 +343,92 @@ def optimal_quintic(l, u):
     # Return the coefficients from the final iteration.
     return float(a), float(b), float(c)
 
+# Step 7 - optimal_composition
+def optimal_composition(l, num_iters, cushion=0.02407327424182761):
+    """
+    Construct the degree-5 Polar Express polynomials using
+    greedy optimal composition.
+
+    Each iteration:
+        1. Computes the optimal quintic on the cushioned interval.
+        2. Recentres the polynomial on the true interval.
+        3. Stores the polynomial coefficients.
+        4. Updates the singular-value interval.
+
+    Args:
+        l (float): Initial lower bound of the singular-value interval.
+        num_iters (int): Number of polynomial iterations.
+        cushion (float): Cushioning factor for the interval.
+
+    Returns:
+        list: A list of (a, b, c) tuples containing the
+              polynomial coefficients for every iteration.
+    """
+
+    # Validate the initial interval and parameters.
+    l = float(l)
+    cushion = float(cushion)
+
+    if not (math.isfinite(l) and 0.0 < l <= 1.0):
+        raise ValueError("Require a finite lower bound satisfying 0 < l <= 1.")
+
+    if not isinstance(num_iters, int) or num_iters < 0:
+        raise ValueError("num_iters must be a non-negative integer.")
+
+    if not math.isfinite(cushion) or cushion < 0.0:
+        raise ValueError("cushion must be a finite non-negative number.")
+
+    # Initialize the singular-value interval.
+    lower = l
+    upper = 1.0
+
+    # Store the polynomial coefficients from each iteration.
+    polynomials = []
+
+    for _ in range(num_iters):
+
+        # Step 1: Compute the optimal quintic on the cushioned interval.
+        cushioned_lower = max(lower, cushion * upper)
+
+        a, b, c = optimal_quintic(cushioned_lower, upper)
+
+        # Evaluate the polynomial at the endpoints of the true interval.
+        p_lower = (
+            a * lower
+            + b * lower**3
+            + c * lower**5
+        )
+
+        p_upper = (
+            a * upper
+            + b * upper**3
+            + c * upper**5
+        )
+
+        # Step 2: Recenter the polynomial so that the endpoint
+        # approximation errors have equal magnitude.
+        scale = 2.0 / (p_lower + p_upper)
+
+        a *= scale
+        b *= scale
+        c *= scale
+
+        # Step 3: Append the recentered polynomial coefficients.
+        polynomials.append((
+            float(a),
+            float(b),
+            float(c)
+        ))
+
+        # Step 4: Update the singular-value interval using the
+        # recentered polynomial.
+        lower = (
+            a * lower
+            + b * lower**3
+            + c * lower**5
+        )
+
+        upper = 2.0 - lower
+
+    return polynomials
+

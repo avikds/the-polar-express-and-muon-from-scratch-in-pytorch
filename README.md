@@ -16,6 +16,7 @@ python scaffold.py
 - [x] **4.** jordan
 - [x] **5.** optimal_cubic
 - [x] **6.** optimal_quintic
+- [x] **7.** optimal_composition
 
 ---
 
