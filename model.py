@@ -537,10 +537,22 @@ def polar_express(G, steps=5, dtype=None):
 
     X = X / (safety_factor * norm + 1e-7)
 
-    # Step 4: Apply the stored Polar Express polynomials.
+    # Step 4: Define the eight stored Polar Express polynomials.
+    # These are the coefficients printed in the paper.
+    paper_coeffs = [
+        (8.28721201814563, -23.595886519098837, 17.300387312530933),
+        (4.107059111542203, -2.9478499167379106, 0.5448431082926601),
+        (3.9486908534822946, -2.908902115962949, 0.5518191394370137),
+        (3.3184196573706015, -2.488488024314874, 0.51004894012372),
+        (2.300652019954817, -1.6689039845747493, 0.4188073119525673),
+        (1.891301407787398, -1.2679958271945868, 0.37680408948524835),
+        (1.8750014808534479, -1.2500016453999487, 0.3750001645474248),
+        (1.875, -1.25, 0.375),
+    ]
+
     # If steps exceeds the number of stored polynomials,
     # continue using the final polynomial.
-    num_polys = len(PAPER_COEFFS)
+    num_polys = len(paper_coeffs)
 
     for t in range(steps):
 
@@ -548,7 +560,7 @@ def polar_express(G, steps=5, dtype=None):
         # when the requested number of iterations exceeds the table.
         idx = min(t, num_polys - 1)
 
-        a, b, c = PAPER_COEFFS[idx]
+        a, b, c = paper_coeffs[idx]
 
         # Transform the polynomial coefficients using the
         # safety factor, except for the final stored polynomial.
