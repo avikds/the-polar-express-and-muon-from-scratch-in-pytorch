@@ -39,3 +39,71 @@ def polar_svd(M):
     # Preserve the original input dtype.
     return P.to(dtype=M.dtype)
 
+# Step 2 - odd_poly
+def odd_poly(X, coeffs):
+    """
+    Evaluate an odd matrix polynomial using matrix products
+    and Horner's rule.
+
+    p(X) = a_0 X + a_1 X(X^T X) + ... + a_q X(X^T X)^q
+
+    The Gram matrix is formed on the smaller dimension to
+    minimize computational cost.
+
+    Args:
+        X (torch.Tensor): Input tensor of shape (..., m, n).
+        coeffs (tuple): Polynomial coefficients (a_0, ..., a_q).
+
+    Returns:
+        torch.Tensor: Polynomial evaluated at X, with the same
+                      shape and dtype as X.
+    """
+
+    # Ensure coefficients can be indexed and traversed in reverse.
+    coeffs = tuple(coeffs)
+
+    if X.ndim < 2:
+        raise ValueError("X must have at least two dimensions.")
+
+    if len(coeffs) == 0:
+        raise ValueError("At least one polynomial coefficient is required.")
+
+    # Extract the matrix dimensions.
+    m, n = X.shape[-2:]
+
+    # A single coefficient gives p(X) = a_0 X.
+    if len(coeffs) == 1:
+        return coeffs[0] * X
+
+    a0 = coeffs[0]
+
+    if m > n:
+        # Tall matrix: construct the smaller Gram matrix X^T X.
+        Y = X.mT @ X
+
+        # Horner's rule for the non-constant part:
+        # B = a_1 Y + a_2 Y^2 + ... + a_q Y^q.
+        B = coeffs[-1] * Y
+
+        for a in reversed(coeffs[1:-1]):
+            B = a * Y + B @ Y
+
+        # Evaluate p(X) = a_0 X + X B.
+        result = a0 * X + X @ B
+
+    else:
+        # Square or wide matrix: construct the smaller Gram matrix X X^T.
+        Y = X @ X.mT
+
+        # Horner's rule for the non-constant part:
+        # B = a_1 Y + a_2 Y^2 + ... + a_q Y^q.
+        B = coeffs[-1] * Y
+
+        for a in reversed(coeffs[1:-1]):
+            B = a * Y + Y @ B
+
+        # Evaluate p(X) = a_0 X + B X.
+        result = a0 * X + B @ X
+
+    return result
+

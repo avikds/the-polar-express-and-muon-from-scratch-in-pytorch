@@ -11,6 +11,7 @@ python scaffold.py
 ## Steps
 
 - [x] **1.** polar_svd
+- [x] **2.** odd_poly
 
 ---
 
