@@ -159,3 +159,47 @@ def newton_schulz(M, steps=5, degree=5):
 
     return X
 
+# Step 4 - jordan
+def jordan(M, steps=5):
+    """
+    Approximate the polar factor of M using Jordan's fixed
+    quintic polynomial iteration.
+
+    X_0 = M / ||M||_F
+
+    p(x) = 3.4445x - 4.7750x^3 + 2.0315x^5
+
+    Args:
+        M (torch.Tensor): Input matrix of shape (..., m, n).
+        steps (int): Number of polynomial iterations (default: 5).
+
+    Returns:
+        torch.Tensor: Approximation of the polar factor.
+    """
+
+    # Jordan's quintic polynomial coefficients.
+    coeffs = (3.4445, -4.7750, 2.0315)
+
+    # Compute the Frobenius norm independently for each matrix,
+    # supporting tensors with leading batch dimensions.
+    norm = torch.linalg.matrix_norm(
+        M,
+        ord="fro",
+        dim=(-2, -1),
+        keepdim=True
+    )
+
+    # Prevent division by zero while ensuring zero matrices
+    # remain unchanged.
+    norm = torch.where(norm > 0, norm, torch.ones_like(norm))
+
+    # Initialize with the Frobenius-normalized input matrix.
+    X = M / norm
+
+    # Apply Jordan's quintic polynomial for the requested
+    # number of iterations.
+    for _ in range(steps):
+        X = odd_poly(X, coeffs)
+
+    return X
+
