@@ -23,6 +23,7 @@ python scaffold.py
 - [x] **11.** Muon
 - [x] **12.** split_params
 - [x] **13.** lr_multiplier
+- [x] **14.** train
 
 ---
 

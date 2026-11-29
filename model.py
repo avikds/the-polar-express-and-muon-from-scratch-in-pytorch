@@ -816,3 +816,116 @@ def lr_multiplier(step, n_steps):
 
     return float(multiplier)
 
+# Step 14 - train
+import torch.nn.functional as F
+
+
+def train(
+    model,
+    stream,
+    n_steps,
+    orthogonalize,
+    muon_lr=0.01,
+    adamw_lr=0.003,
+    batch_size=16,
+    n_ctx=32,
+    seed=0
+):
+    """
+    Train a model using Muon for weight matrices and AdamW
+    for all remaining parameters.
+
+    Both optimizers use the learning-rate multiplier
+    defined by lr_multiplier().
+
+    Args:
+        model (torch.nn.Module): Model to train.
+        stream (torch.Tensor): Token stream used to generate batches.
+        n_steps (int): Number of training steps.
+        orthogonalize (callable): Orthogonalisation function used by Muon.
+        muon_lr (float): Base learning rate for Muon.
+        adamw_lr (float): Base learning rate for AdamW.
+        batch_size (int): Number of sequences per batch.
+        n_ctx (int): Context length of each sequence.
+        seed (int): Random seed for reproducible batch generation.
+
+    Returns:
+        list: Training losses recorded after each optimization step.
+    """
+
+    # Step 1: Split model parameters between Muon and AdamW.
+    muon_params, adamw_params = split_params(model)
+
+    # Step 2: Initialize the Muon optimizer for weight matrices.
+    muon_optimizer = Muon(
+        muon_params,
+        lr=muon_lr,
+        orthogonalize=orthogonalize
+    )
+
+    # Initialize AdamW for embeddings, normalization parameters,
+    # biases, and the unembedding layer.
+    adamw_optimizer = torch.optim.AdamW(
+        adamw_params,
+        lr=adamw_lr,
+        weight_decay=0.0
+    )
+
+    # Step 3: Create a seeded generator for reproducible batches.
+    generator = torch.Generator().manual_seed(seed)
+
+    # Enable training mode.
+    model.train()
+
+    # Store the training loss from every optimization step.
+    losses = []
+
+    # Step 4: Run the training loop.
+    for t in range(n_steps):
+
+        # Generate a batch of input sequences and their
+        # corresponding next-token targets.
+        x, y = get_batch(
+            stream,
+            batch_size,
+            n_ctx,
+            generator
+        )
+
+        # Clear gradients from both optimizers.
+        muon_optimizer.zero_grad()
+        adamw_optimizer.zero_grad()
+
+        # Forward pass: obtain logits of shape (B, T, V).
+        logits = model(x)
+
+        # Compute mean cross-entropy over all batch and
+        # sequence positions.
+        loss = F.cross_entropy(
+            logits.reshape(-1, logits.size(-1)),
+            y.reshape(-1)
+        )
+
+        # Backpropagate the loss.
+        loss.backward()
+
+        # Step 5: Compute the learning-rate multiplier.
+        multiplier = lr_multiplier(t, n_steps)
+
+        # Apply the same learning-rate schedule to every
+        # parameter group in both optimizers.
+        for group in muon_optimizer.param_groups:
+            group["lr"] = muon_lr * multiplier
+
+        for group in adamw_optimizer.param_groups:
+            group["lr"] = adamw_lr * multiplier
+
+        # Step 6: Update parameters using both optimizers.
+        muon_optimizer.step()
+        adamw_optimizer.step()
+
+        # Step 7: Record the training loss.
+        losses.append(loss.item())
+
+    return losses
+
