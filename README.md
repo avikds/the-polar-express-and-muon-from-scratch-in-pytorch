@@ -21,6 +21,7 @@ python scaffold.py
 - [x] **9.** polar_express
 - [x] **10.** convergence
 - [x] **11.** Muon
+- [x] **12.** split_params
 
 ---
 

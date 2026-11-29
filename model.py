@@ -720,3 +720,66 @@ class Muon(torch.optim.Optimizer):
                     alpha=-lr
                 )
 
+# Step 12 - split_params
+import torch.nn as nn
+
+
+def split_params(model, unembedding="lm_head"):
+    """
+    Split model parameters into Muon and AdamW parameter groups.
+
+    Muon receives parameters that:
+        - Have at least two dimensions.
+        - Are not nn.Embedding weights.
+        - Do not belong to the unembedding module.
+
+    AdamW receives all remaining parameters.
+
+    The original ordering from model.named_parameters() is preserved.
+
+    Args:
+        model (nn.Module): The transformer model.
+        unembedding (str): Name of the output/unembedding module.
+
+    Returns:
+        tuple: (muon_params, adamw_params), two lists of parameters.
+    """
+
+    # Collect the identities of all embedding weights.
+    # Using parameter identities also handles shared or tied weights.
+    embedding_weights = {
+        id(module.weight)
+        for module in model.modules()
+        if isinstance(module, nn.Embedding)
+    }
+
+    # Initialize the two parameter groups.
+    muon_params = []
+    adamw_params = []
+
+    # Iterate through parameters in their original model order.
+    for name, param in model.named_parameters():
+
+        # Check whether this parameter belongs to an embedding module.
+        is_embedding = id(param) in embedding_weights
+
+        # Check whether this parameter belongs to the unembedding module.
+        is_unembedding = (
+            name == f"{unembedding}.weight"
+            or name.startswith(f"{unembedding}.")
+        )
+
+        # Muon is reserved for eligible weight matrices.
+        if (
+            param.ndim >= 2
+            and not is_embedding
+            and not is_unembedding
+        ):
+            muon_params.append(param)
+
+        # All other parameters are assigned to AdamW.
+        else:
+            adamw_params.append(param)
+
+    return muon_params, adamw_params
+
