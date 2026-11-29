@@ -57,15 +57,13 @@
       optimal, no cushion, no safety factor          3/8 (max 2.18)   6/8 (max 5.49e+21)   6/8 (max inf)
     paper: round-off can push a singular value just above the design interval, where the polynomial grows fast,
     so it could grow to infinity; replacing p(x) by p(x / 1.01) prevents that.
-Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
 
 [4] TinyStories as characters: 2,492,754 training and 100,000 validation characters, vocabulary 48.
     TinyGPT: 2 blocks, d = 64, 4 heads, context 32; Muon trains 8 matrices (98,304 parameters), AdamW the other 8,832
     (embeddings, unembedding, layer-norm vectors). 250 updates of 16 x 32 characters, Muon lr 0.03,
     AdamW lr 0.003, beta 0.9, no weight decay, constant for 40% of the updates then linear decay, float32.
     Every orthogonaliser runs five iterations, as in the paper. Same initial weights and batches for a given seed.
-C:\Users\avikd\AppData\Roaming\Python\Python314\site-packages\triton\windows_utils.py:465: UserWarning: Failed to find CUDA. Install CUDA Toolkit (https://developer.nvidia.com/cuda-downloads) or set CUDA_HOME / CUDA_PATH environment variable.
-  warnings.warn("Failed to find CUDA."
+
       method                 train loss (last 20 updates)   validation loss, mean over seeds   per seed
       muon-NewtonSchulz5            2.051                         2.030                      2.029  1.995  2.065
       muon-Jordan                   1.884                         1.848                      1.830  1.847  1.867
