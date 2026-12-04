@@ -1,3 +1,5 @@
+# Results
+
 ```
 [1] Offline stage: optimal_composition(l = 1e-3, 8 iterations), cushion 0.02407 as in the paper's code.
       t        l_t        u_t            a            b            c   error bound 1 - l_(t+1)
