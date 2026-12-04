@@ -831,7 +831,6 @@ def lr_multiplier(step, n_steps):
 # Step 14 - train
 import torch.nn.functional as F
 
-
 def train(
     model,
     stream,
@@ -843,7 +842,48 @@ def train(
     n_ctx=32,
     seed=0
 ):
-    """Train with Muon on weight matrices and AdamW on all other parameters."""
+    """
+    Train a model using Muon for weight matrices and AdamW for all
+    remaining parameters, following the paper's small-scale training setup.
+
+    Muon uses the supplied orthogonalization function with its default
+    beta value, while AdamW uses zero weight decay. Both optimizers follow
+    the same learning-rate schedule defined by lr_multiplier().
+
+    A seeded random number generator is used to sample batches of token
+    sequences. Each input sequence is paired with its corresponding
+    next-token targets by shifting the sampled window by one position.
+
+    At every training step, the function:
+        1. Samples a batch of input sequences and next-token targets.
+        2. Computes the model's logits and mean cross-entropy loss over
+           all batch and sequence positions.
+        3. Clears the gradients of both optimizers and backpropagates
+           the loss.
+        4. Updates the learning rate of every parameter group in both
+           optimizers using the shared learning-rate multiplier.
+        5. Steps both optimizers and records the training loss.
+
+    Args:
+        model (torch.nn.Module): The model to train.
+        stream (torch.Tensor): One-dimensional token stream used to
+            generate random training sequences.
+        n_steps (int): Number of optimization steps to perform.
+        orthogonalize (callable): Orthogonalization function used by
+            the Muon optimizer.
+        muon_lr (float): Base learning rate for Muon. Defaults to 0.01.
+        adamw_lr (float): Base learning rate for AdamW. Defaults to 0.003.
+        batch_size (int): Number of sequences in each training batch.
+            Defaults to 16.
+        n_ctx (int): Context length of each input sequence.
+            Defaults to 32.
+        seed (int): Random seed used for reproducible batch sampling.
+            Defaults to 0.
+
+    Returns:
+        list: Training losses recorded after each optimization step,
+        containing n_steps values.
+    """
 
     # Match the project's original random-window batch sampling.
     def get_batch(stream, batch_size, n_ctx, generator):
